@@ -1,0 +1,33 @@
+name: Site
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: site
+
+jobs:
+  # Publie le site sur https://rocinante.fr/jour-de-repos/
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # le jeton d'identité que les robots vérifient
+    env:
+      ROCINANTE_API: https://deploy.rocinante.fr
+      ROCINANTE_SITES: https://rocinante.fr
+    steps:
+      # actions/checkout@v4 échoue ici : le dépôt est au format d'objets SHA-256.
+      - run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" src
+          mkdir site
+          cp src/index.html site/
+      - name: Installe rocinante-ci
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors "$ROCINANTE_API/bin/latest/rocinante-ci-linux-amd64" -o rocinante-ci
+          chmod +x rocinante-ci
+      - run: ./rocinante-ci deploy ./site
